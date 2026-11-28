@@ -127,6 +127,11 @@ body.cfgOpen { background: #f2f4f3; }
 .cfgHint { color: var(--cfg-muted); font-size: 12px; }
 .cfgLink { border: 0; background: none; color: var(--cfg-green); font-size: 14px; font-weight: 600; min-height: 36px; white-space: nowrap; }
 .cfgLink:disabled { color: #9aa5a0; }
+#pwrBox { display: grid; gap: 8px; }
+.pwrBar { height: 12px; border-radius: 6px; background: var(--cfg-seg); overflow: hidden; }
+.pwrBar span { display: block; height: 100%; width: 0; border-radius: 6px; background: var(--cfg-green); transition: width .4s; }
+.pwrBar span.low { background: #d64545; }
+.pwrBar span.mid { background: #e0a020; }
 #ledBrightness { width: 100%; margin: 10px 0 4px; accent-color: var(--cfg-green); }
 /* teams */
 .cfgTeam { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--cfg-line); }
@@ -160,6 +165,31 @@ body.cfgOpen { background: #f2f4f3; }
 .cfgShows .ledShow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .cfgShows .ledShow.active { background: var(--cfg-green); color: #ffffff; font-weight: 600; }
 .cfgShows .ledShow:disabled, .cfgSeg button:disabled { opacity: .55; }
+.cfgInput { flex: 1 1 auto; min-width: 0; max-width: 62%; border: 0; background: transparent; color: var(--cfg-ink); font-size: 16px; text-align: right; padding: 8px 0; outline: none; }
+.cfgWide { width: 100%; height: 48px; border: 0; border-radius: 12px; font-size: 16px; font-weight: 600; }
+.cfgWide:disabled { background: #9aa5a0; }
+.otaBar { height: 8px; margin-top: 12px; border-radius: 4px; background: var(--cfg-seg); overflow: hidden; }
+.otaBar div { height: 100%; width: 0; background: var(--cfg-green); transition: width .4s; }
+.otaMsg { margin: 10px 0 0; font-size: 14px; color: var(--cfg-ink); }
+.otaMsg:empty { display: none; }
+.otaMsg.bad { color: var(--cfg-red); }
+.otaNotes { margin: 6px 0 0; font-size: 13px; color: var(--cfg-muted); white-space: pre-line; }
+#otaInstallBtn { margin-top: 10px; }
+.otaScanBtn { flex-shrink: 0; margin-left: 8px; height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--cfg-seg); color: var(--cfg-ink); font-size: 14px; font-weight: 600; }
+.otaScanBtn:disabled { opacity: .5; }
+.voiceBridge { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 14px; color: var(--cfg-ink); }
+.voiceBridge i { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; background: #9aa5a0; }
+.voiceBridge.ok i { background: var(--cfg-green); }
+.voiceBridge.wait i { background: #e0a100; }
+.otaNets { border-bottom: 1px solid var(--cfg-line); }
+.otaNets button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 8px 14px 8px 24px; border: 0; border-top: 1px solid var(--cfg-line); background: transparent; color: var(--cfg-ink); font-size: 15px; text-align: left; }
+.otaNets button.on { font-weight: 600; }
+.otaNets .n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.otaNets .lock { font-size: 12px; color: var(--cfg-muted); }
+.otaNets .sig { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.otaNets .sig i { width: 3px; border-radius: 1px; background: var(--cfg-seg); }
+.otaNets .sig i.f { background: var(--cfg-green); }
+.otaNets .none { padding: 12px 24px; font-size: 14px; color: var(--cfg-muted); }
 .cfgDanger { width: 100%; height: 50px; margin-top: 18px; border: 0; border-radius: 14px; background: var(--cfg-card); color: var(--cfg-red); font-size: 16px; font-weight: 600; }
 .cfgDanger:disabled { color: #9aa5a0; }
 /* score table + remotes */
@@ -173,6 +203,10 @@ body.cfgOpen { background: #f2f4f3; }
 .cfgFoot button { height: 52px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 600; }
 .cfgNew { background: var(--cfg-card); color: var(--cfg-red); box-shadow: inset 0 0 0 1px #e3c3b0; }
 .cfgApply { background: var(--cfg-green); color: #ffffff; }
+
+/* box temperature (DS3231) */
+.tempHotVal { color: #e8590c; font-weight: 600; }
+.tempHot { color: #e8590c; }
 
 /* score.html: the real app (web/index.html + index.js) with an LED-board view on top, for people without a scoreboard.
    The LED view is the default; Settings shows the app's own Configure screen. Dark on purpose: it is a scoreboard. */
@@ -1223,15 +1257,20 @@ var FONT5x7 = [0,0,0,0,0,0,0,95,0,0,0,7,0,7,0,20,127,20,127,20,36,42,127,42,18,3
     var t = Math.acos(Math.max(-1, Math.min(1, v))) * 180 / Math.PI / 15;
     return noon + (before ? -t : t);
   }
-  // Malaysia (JAKIM): Subuh 18 deg + minutes fitted to e-solat WLY01 (as display.cpp); others 20 deg + 2 min
-  var JAKIM_ADD = [2.19, 2.30, 1.22, 0.95, 0.87];
+  // Malaysia (JAKIM): per zone an effective latitude + per-prayer minutes fitted to a whole e-solat year
+  // (as display.cpp JAKIM_FIT: 88-97 % exact, max 1 min off); Indonesia and Singapore 20 deg + 2 min
+  var JAKIM_FIT = {
+    "Kuala Lumpur": [3.60, [1.29, 2.27, 1.23, 1.34, 1.42]], "Putrajaya": [3.59, [1.34, 2.31, 1.27, 1.38, 1.47]],
+    "Johor Bahru": [1.71, [0.82, 1.91, 0.93, 0.80, 0.82]], "George Town": [5.37, [0.73, 1.66, 0.72, 0.64, 0.68]],
+    "Kota Kinabalu": [5.74, [0.55, 1.63, 0.58, 0.59, 0.57]], "Kuching": [1.83, [2.37, 3.44, 2.36, 2.38, 2.38]],
+  };
   function prayerTimes(y, m, d, c) {
-    var jakim = c[4] && c[0] !== "Singapore";
+    var fit = JAKIM_FIT[c[0]] || null, lat = fit ? fit[0] : c[1];
     var jd = julian(y, m, d) - c[2] / (15 * 24), decl = sunPosition(jd + 13 / 24).decl;
-    var asrAngle = -Math.atan(1 / (1 + Math.tan(Math.abs(c[1] - decl) * Math.PI / 180))) * 180 / Math.PI;
-    var h = [sunAngleTime(jd, c[1], jakim ? 18 : 20, 5 / 24, true), midDay(jd, 12 / 24), sunAngleTime(jd, c[1], asrAngle, 13 / 24, false),
-      sunAngleTime(jd, c[1], 0.833, 18 / 24, false), sunAngleTime(jd, c[1], 18, 18 / 24, false)];
-    return h.map(function (x, i) { return Math.ceil((x + c[3] - c[2] / 15) * 60 + (jakim ? JAKIM_ADD[i] : 2)); });
+    var asrAngle = -Math.atan(1 / (1 + Math.tan(Math.abs(lat - decl) * Math.PI / 180))) * 180 / Math.PI;
+    var h = [sunAngleTime(jd, lat, fit ? 18 : 20, 5 / 24, true), midDay(jd, 12 / 24), sunAngleTime(jd, lat, asrAngle, 13 / 24, false),
+      sunAngleTime(jd, lat, 0.833, 18 / 24, false), sunAngleTime(jd, lat, 18, 18 / 24, false)];
+    return h.map(function (x, i) { return Math.ceil((x + c[3] - c[2] / 15) * 60 + (fit ? fit[1][i] : 2)); });
   }
   function prayerName(i, my, short) {
     if (short && i === 3) return "MAGRB";
@@ -1277,6 +1316,115 @@ var FONT5x7 = [0,0,0,0,0,0,0,95,0,0,0,7,0,7,0,20,127,20,127,20,36,42,127,42,18,3
   function setCity(i) { i = parseInt(i, 10); citySel = i >= 0 && i < CITIES.length ? i : 0; }
 
   // "64x64" (2 panels, default) or "64x32" (1 panel)
+  // ---- court timers (same rules and look as display.cpp): 90 s changeover after odd games, only
+  // "change ends" after the first game of a set and every 6 tie-break points, 120 s set break
+  var CT_ENDS_MS = 8000, CT_TIME_MS = 4000;
+  var ct = { kind: "", start: 0, len: 0 };
+  // change-of-ends rule from the scoreboard (same as tsrEndsChange in shared/remote_proto.h): 0 ITF 1,3,5 ...
+  // 1 = 3,5,7 ... 2 = 2,4,6 ... 3 = every 3 games, 4 = every game, 5 = off
+  var endsRule = 0;
+  function setEndsRule(r) { r = parseInt(r, 10); endsRule = r >= 0 && r <= 5 ? r : 0; }
+  function endsChange(rule, g) {
+    var first = [1, 3, 2, 3, 1, 0][rule], every = [2, 2, 2, 3, 1, 0][rule];
+    if (!every || g < first) return false;
+    return (g - first) % every === 0;
+  }
+  function ctCur(s) { return Math.min(num(s.currentSet), 4); }
+  function ctTb(s) { return !!(s.tieBreakerActive || {})[ctCur(s)]; }
+  function ctGames(s) { var g = (s.games || [])[ctCur(s)] || []; return num(g[0]) + num(g[1]); }
+  function ctPoints(s) {
+    if (ctTb(s)) { var t = (s.tieBreakerScore || [])[ctCur(s)] || []; return num(t[0]) + num(t[1]); }
+    return num((s.points || [])[0]) + num((s.points || [])[1]);
+  }
+  function ctName(k) { return k === "set" ? "SET BREAK" : k === "change" ? "CHANGEOVER" : "CHANGE ENDS"; }
+  function ctBegin(k, ms) { ct = { kind: k, start: Date.now(), len: ms }; }
+  function ctOnState(p, c) {
+    if (!p || !c) return;
+    var pw = num(c.winner === undefined || c.winner === null ? -1 : c.winner);
+    var pg = ctGames(p), cg = ctGames(c), pp = ctPoints(p), cp = ctPoints(c);
+    var ps = num(p.currentSet), cs = num(c.currentSet), same = ps === cs;
+    if (pw !== -1 || cs < ps || (same && cg < pg)) ct.kind = "";
+    else if (cs === ps + 1) ctBegin("set", 120000);
+    else if (same && cg === pg + 1) {
+      if (!endsChange(endsRule, cg)) ct.kind = ""; // the chosen rule (as display.cpp)
+      else if (cg === 1) ctBegin("ends", CT_ENDS_MS);
+      else ctBegin("change", 90000);
+    } else if (same && cg === pg && cp !== pp) {
+      if (ctTb(c) && cp === pp + 1 && cp % 6 === 0) ctBegin("ends", CT_ENDS_MS);
+      else ct.kind = "";
+    }
+  }
+  function ctPhase(now) {
+    if (!ct.kind) return 0;
+    var el = now - ct.start;
+    if (el < ct.len) return 1;
+    if (ct.kind !== "ends" && el < ct.len + CT_TIME_MS) return 2;
+    ct.kind = "";
+    return 0;
+  }
+  function propCenter(s, y, c) { propText(s, 32 - Math.floor(propWidth(s) / 2), y, c); }
+  function ctScoreLine(state, config, y, big) {
+    var c = ctCur(state), tb = ctTb(state);
+    var src = tb ? (state.tieBreakerScore || [])[c] || [] : (state.games || [])[c] || [];
+    var a = num(src[0]), b = num(src[1]);
+    var sz = big && a < 10 && b < 10 ? 2 : 1, ty = big ? y + 4 : y;
+    var pl = (config && config.players) || [];
+    text(initials32(pl[0], 0), 1, ty, C.p1, 1);
+    textRight(initials32(pl[1], 1), 63, ty, C.p2, 1);
+    textRight(String(a), 28, sz === 2 ? y : ty, C.p1, sz);
+    text(String(b), 36, sz === 2 ? y : ty, C.p2, sz);
+    textCenter("-", 32, ty, tb ? C.tiebreak : C.dim, 1);
+  }
+  function ctServeLine(state, config, y) {
+    var sv = serveNow(state);
+    if (sv !== 0 && sv !== 1) { propCenter("SET " + (ctCur(state) + 1), y, C.dim); return; }
+    var name = String(((config && config.players) || [])[sv] || "").trim().toUpperCase().replace(/\s+/g, " ");
+    if (!name) name = "PLAYER " + (sv + 1);
+    var s = name + " SERVES";
+    if (propWidth(s) > 62) s = initials32(((config && config.players) || [])[sv], sv) + " SERVES";
+    propCenter(s, y, sv === 0 ? C.p1 : C.p2);
+  }
+  function ctArrow(x, y, len, dir, head, c) {
+    for (var k = 0; k < len; k++) { px(x + dir * k, y, c); px(x + dir * k, y + 1, c); }
+    var hx = x + dir * (len - 1);
+    for (k = 1; k <= head; k++) { px(hx - dir * k, y - k, c); px(hx - dir * k, y + 1 + k, c); }
+  }
+  function renderCourtTimer(state, config, now, phase) {
+    var el = now - ct.start, big = !one;
+    if (phase === 2) {
+      var tc = Math.floor(el / 400) % 2 ? C.win : C.red;
+      if (big) { propCenter("REST OVER", 2, C.points); textCenter("TIME", 32, 16, tc, 2); ctScoreLine(state, config, 42, true); ctServeLine(state, config, 57); }
+      else { textCenter("TIME", 32, 4, tc, 2); ctScoreLine(state, config, 24, false); }
+      return;
+    }
+    propCenter(ctName(ct.kind), big ? 2 : 0, ct.kind === "ends" ? C.tiebreak : C.win);
+    if (ct.kind === "ends") {
+      if (big) {
+        var s = Math.floor(el / 60) % 12;
+        ctArrow(14 + s, 17, 24, 1, 4, C.p1); ctArrow(50 - s, 28, 24, -1, 4, C.p2);
+        ctScoreLine(state, config, 42, true); ctServeLine(state, config, 57);
+      } else {
+        var q = Math.floor(el / 60) % 8;
+        ctArrow(18 + q, 11, 20, 1, 3, C.p1); ctArrow(46 - q, 18, 20, -1, 3, C.p2);
+        ctScoreLine(state, config, 24, false);
+      }
+      return;
+    }
+    var rem = ct.len - el, secs = Math.floor((rem + 999) / 1000);
+    var mm = String(Math.floor(secs / 60)), ss = two(secs % 60), last = secs <= 15;
+    var dc = last ? (Math.floor(el / 500) % 2 ? C.red : C.win) : C.white;
+    var barW = Math.floor(rem * 60 / ct.len);
+    if (big) {
+      seg7str(mm, 8, 12, 12, 22, 3, 3, dc); fillRect(23, 17, 2, 2, dc); fillRect(23, 27, 2, 2, dc); seg7str(ss, 28, 12, 12, 22, 3, 3, dc);
+      fillRect(2, 37, 60, 2, C.dim); fillRect(2, 37, barW, 2, last ? C.red : C.win);
+      ctScoreLine(state, config, 42, true); ctServeLine(state, config, 57);
+    } else {
+      seg7str(mm, 14, 9, 9, 13, 2, 2, dc); fillRect(25, 12, 2, 2, dc); fillRect(25, 18, 2, 2, dc); seg7str(ss, 29, 9, 9, 13, 2, 2, dc);
+      hline(2, 23, 60, C.dim); hline(2, 23, barW, last ? C.red : C.win);
+      ctScoreLine(state, config, 25, false);
+    }
+  }
+
   function setLayout(layout) {
     one = layout === "64x32";
     H = one ? 32 : 64;
@@ -1294,6 +1442,8 @@ var FONT5x7 = [0,0,0,0,0,0,0,95,0,0,0,7,0,7,0,20,127,20,127,20,36,42,127,42,18,3
     if (winner === 0 || winner === 1) { renderWin(state, config, winner, t); return; }
     lastWinner = -1;
     lastConfig = config;
+    var ctp = ctPhase(Date.now());
+    if (ctp) { renderCourtTimer(state, config, Date.now(), ctp); return; } // changeover / set break / change ends
     if (fullInfoCard(state, t)) return; // DEUCE / DECIDING POINT / MATCH POINT full screen
     if (one) { renderScoreboard32(state, config, t); return; }
     var sets = Math.min(5, Math.max(1, num(config.sets) || 1));
@@ -1374,11 +1524,18 @@ var FONT5x7 = [0,0,0,0,0,0,0,95,0,0,0,7,0,7,0,20,127,20,127,20,36,42,127,42,18,3
   function show(canvas, state, config) {
     var players = (config && config.players) || [];
     var winner = num(state && state.winner !== undefined ? state.winner : -1);
-    var scrolling = clockMode !== "score" || winner !== -1 || !!(state && state.decidingPoint) || !!(state && state.pointInfo && (state.pointInfo[0] || state.pointInfo[1])) || [0, 1].some(function (p) {
+    var scrolling = clockMode !== "score" || !!ct.kind || winner !== -1 || !!(state && state.decidingPoint) || !!(state && state.pointInfo && (state.pointInfo[0] || state.pointInfo[1])) || [0, 1].some(function (p) {
       return nameLines(players[p], "PLAYER " + (p + 1)).some(needsScroll);
     });
     var entry = timers.filter(function (e) { return e.canvas === canvas; })[0];
     if (!entry) { entry = { canvas: canvas, timer: null, start: Date.now() }; timers.push(entry); }
+    // the app changes matchState in place: compare with a copy of the last score, not with the object
+    var snap = state ? JSON.stringify({ w: state.winner, s: state.currentSet, g: state.games, p: state.points, t: state.tieBreakerScore, a: state.tieBreakerActive }) : "";
+    if (entry.snap && snap && snap !== entry.snap) {
+      var o = JSON.parse(entry.snap);
+      ctOnState({ winner: o.w, currentSet: o.s, games: o.g, points: o.p, tieBreakerScore: o.t, tieBreakerActive: o.a }, state);
+    }
+    if (snap) entry.snap = snap;
     entry.state = state;
     entry.config = config;
     var frame = function () { render(entry.state, entry.config, Date.now() - entry.start); draw(canvas); };
@@ -1391,6 +1548,7 @@ var FONT5x7 = [0,0,0,0,0,0,0,95,0,0,0,7,0,7,0,20,127,20,127,20,36,42,127,42,18,3
     setLayout: setLayout,
     setPalette: setPalette,
     setClock: setClock,
+    setEndsRule: setEndsRule,
     setCity: setCity,
     cities: CITIES.map(function (c) { return c[0]; }),
     width: W,
@@ -1465,6 +1623,7 @@ $(document).ready(function () {
   var socket;
   var match_id;
   var host_token; // secret from the server, proves we are the host of match_id
+  var watching = false; // connected, but another phone scores (see "host_busy")
 
   pointTrans = [0, 15, 30, 40, "AD"];
 
@@ -1646,7 +1805,9 @@ $(document).ready(function () {
       var hq = /enhanced|premium|neural|natural/i.test(v.name) ? -50 : 0;
       return (v.localService === false ? 5000 : 0) + (w.pref.test(v.lang) ? 0 : 1000) + (i < 0 ? 100 : i) + hq;
     }
-    return all.filter(function (v) { return w.tag.test(v.lang); }).sort(function (a, b) { return rank(a) - rank(b); });
+    // Apple's novelty voices are no use for a tennis call (user: "Albert" out, 2026-11-19)
+    var novelty = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Good News|Hysterical|Jester|Junior|Kathy|Organ|Pipe Organ|Princess|Ralph|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred)/i;
+    return all.filter(function (v) { return w.tag.test(v.lang) && !novelty.test(v.name); }).sort(function (a, b) { return rank(a) - rank(b); });
   }
   function clipVoices() { return VOICES ? VOICES.voices.filter(function (v) { return v.lang === voiceLang; }) : []; }
   // the chosen voice: "clip:<id>" (natural, recorded) or "tts:<phone voice name>"; default = first natural voice
@@ -1655,35 +1816,70 @@ $(document).ready(function () {
     try { saved = window.localStorage.getItem("voiceName_" + voiceLang) || ""; } catch (e) {}
     var clips = clipVoices(), phones = phoneVoices();
     if (saved.indexOf("clip:") === 0 && clips.some(function (v) { return "clip:" + v.id === saved; })) return saved;
-    if (clips.length) return "clip:" + clips[0].id; // a phone voice saved earlier is no longer offered
+    // a phone voice (reads team names too) only while this phone speaks: the scoreboard's speaker has clips only
+    if (saved.indexOf("tts:") === 0 && phoneSpeaks() && phones.some(function (v) { return "tts:" + v.name === saved; })) return saved;
+    if (clips.length) return "clip:" + clips[0].id;
     return phones.length ? "tts:" + phones[0].name : "";
   }
   function phoneVoice() {
     var c = chosenVoice(), phones = phoneVoices();
     if (c.indexOf("tts:") === 0) return phones.filter(function (v) { return "tts:" + v.name === c; })[0] || phones[0] || null;
+    // team names next to a recorded voice: a phone voice of the same kind (British male for Ryan, female for Sonia)
+    var like = c === "clip:sonia" ? ["Kate", "Serena", "Martha", "Stephanie", "Sonia", "Libby", "Google UK English Female", "Hazel", "Susan"]
+                                  : ["Daniel", "Arthur", "Oliver", "Ryan", "Thomas", "Google UK English Male", "George", "Malcolm"];
+    for (var i = 0; i < like.length; i++) {
+      var m = phones.filter(function (v) { return v.name.indexOf(like[i]) >= 0 && P().pref.test(v.lang); })[0];
+      if (m) return m;
+    }
     return phones[0] || null;
   }
   function fillVoices() {
     var sel = $("#voiceSelect").empty(), cur = chosenVoice();
-    // only the voices recorded on the scoreboard (the phone's voice is used just for team names, if "Names" is on)
+    // the voices recorded on the scoreboard (score only), and - when this phone speaks - a few phone voices that
+    // read the team names too (one voice for the whole call; user, 2026-11-19: no mixed voices)
     clipVoices().forEach(function (v) { sel.append($("<option>").val("clip:" + v.id).text(v.label).prop("selected", cur === "clip:" + v.id)); });
+    // (one entry per name: iPhone lists e.g. "Daniel" twice, standard and enhanced)
+    var seenNames = {};
+    if (phoneSpeaks()) phoneVoices().filter(function (v) {
+      if (seenNames[v.name]) return false;
+      seenNames[v.name] = true;
+      return true;
+    }).slice(0, 3).forEach(function (v) {
+      sel.append($("<option>").val("tts:" + v.name).text("Phone: " + v.name + " (reads team names)").prop("selected", cur === "tts:" + v.name));
+    });
     if (!sel.children().length) sel.append($("<option>").text("Voice files not loaded from the scoreboard"));
     prefetch();
+    if (typeof showVoice === "function") showVoice();  // Names only with a phone voice (list may load late)
   }
 
   // natural voice clips: loaded into this phone once, so the calls play without gaps
   var clipCache = {}, player = new Audio();
   player.preload = "auto";
+  // only with Voice on, one clip at a time, a few seconds after the page opened: 54 parallel downloads
+  // at every page load kept the scoreboard's small web server busy (page took 10 s, 2026-11-16)
+  var prefetchQueue = [], prefetchBusy = false, pageOpened = Date.now();
   function prefetch() {
     var c = chosenVoice();
-    if (c.indexOf("clip:") !== 0 || !VOICES || !window.fetch) return;
+    if (!voiceOn || c.indexOf("clip:") !== 0 || !VOICES || !window.fetch) return;
     var id = c.slice(5);
     Object.keys(VOICES.phrases[voiceLang]).forEach(function (k) {
       var url = "voice/" + id + "/" + k + ".mp3";
       if (clipCache[url]) return;
       clipCache[url] = url; // until the blob is there, play straight from the scoreboard
-      fetch(url).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) { if (b) clipCache[url] = URL.createObjectURL(b); }).catch(function () {});
+      prefetchQueue.push(url);
     });
+    prefetchNext();
+  }
+  function prefetchNext() {
+    if (prefetchBusy || !prefetchQueue.length) return;
+    var wait = 4000 - (Date.now() - pageOpened);
+    if (wait > 0) { setTimeout(prefetchNext, wait); return; }
+    prefetchBusy = true;
+    var url = prefetchQueue.shift();
+    fetch(url).then(function (r) { return r.ok ? r.blob() : null; })
+      .then(function (b) { if (b) clipCache[url] = URL.createObjectURL(b); })
+      .catch(function () {})
+      .then(function () { prefetchBusy = false; prefetchNext(); });
   }
   $.getJSON("voice/voices.json", function (d) { VOICES = d; fillVoices(); });
   if (window.speechSynthesis) {
@@ -1696,15 +1892,22 @@ $(document).ready(function () {
     if (!voiceOn || !items || !items.length) return;
     var id = ++queueId, c = chosenVoice(), useClips = c.indexOf("clip:") === 0 && VOICES;
     try { player.pause(); } catch (e) {}
-    if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+    // (only when something is being said: cancelling at once also dropped the silent unlock on iPhone)
+    if (window.speechSynthesis) try { if (window.speechSynthesis.speaking || window.speechSynthesis.pending) window.speechSynthesis.cancel(); } catch (e) {}
     function tts(text, done) {
       if (!window.speechSynthesis) return done();
       var u = new SpeechSynthesisUtterance(text), v = phoneVoice();
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = P().fallback;
       u.rate = 0.85; u.pitch = 1; u.volume = 1;
-      var finished = false; function end() { if (!finished) { finished = true; done(); } }
-      u.onend = end; u.onerror = end;
-      setTimeout(end, 400 + text.length * 120); // some phones never fire onend
+      // wait for the name to be said before the next clip (a short fixed wait let the score words run over
+      // the names on iPhone, 2026-11-19); give up only if it never starts, or never ends
+      var finished = false, started = false;
+      function end() { if (!finished) { finished = true; done(); } }
+      u.onstart = function () { started = true; };
+      u.onend = end;
+      u.onerror = end;
+      setTimeout(function () { if (!started) end(); }, 1500);
+      setTimeout(end, 3000 + text.length * 150);
       window.speechSynthesis.speak(u);
     }
     if (!useClips) { // phone voice: one utterance for the whole call
@@ -1728,29 +1931,115 @@ $(document).ready(function () {
   }
   function sampleItems() {
     var s = ["pts_1_0", ".", "deuce", ".", "break_point", "."];
-    return s.concat(voiceNames ? ["game", { name: 0 }, ".", { name: 0 }, "leads", "n_4", "n_3", ".", "gsm_for", { name: 1 }] : ["game", ".", "n_4", "n_3", ".", "gsm"]);
+    return s.concat(namesActive() ? ["game", { name: 0 }, ".", { name: 0 }, "leads", "n_4", "n_3", ".", "gsm_for", { name: 1 }] : ["game", ".", "n_4", "n_3", ".", "gsm"]);
   }
   $("#voiceSelect").change(function () {
     try { window.localStorage.setItem("voiceName_" + voiceLang, $(this).val() || ""); } catch (e) {}
+    var v = String($(this).val() || "");
+    if (v.indexOf("clip:") === 0) sendVoice(-1, v.slice(5), "");
+    unlockTts();
+    showVoice();  // Names only with a phone voice
     prefetch();
-    var was = voiceOn; voiceOn = true; speakItems(sampleItems()); voiceOn = was;
+    if (bridgeSpeaks()) socket.emit("voice_test", match_id, host_token);
+    if (phoneSpeaks()) { var was = voiceOn; voiceOn = true; speakItems(sampleItems()); voiceOn = was; }
   });
  function showVoice() {
     $("#voiceBtn").text(voiceOn ? "Voice: on" : "Voice: off").toggleClass("btn-info active", voiceOn).toggleClass("btn-default", !voiceOn);
-    $("#voiceNamesBtn").text(voiceNames ? "Names: on" : "Names: off").toggleClass("btn-info active", voiceNames).toggleClass("btn-default", !voiceNames);
+    // team names are read by the phone's own voice: the scoreboard's speaker has only the recorded score words,
+    // so the Names button is shown only when this phone speaks (Voice from Phone / Both, or no scoreboard)
+    var namesHere = phoneSpeaks() && chosenVoice().indexOf("tts:") === 0;
+    $("#voiceNamesBtn").text(voiceNames ? "Names: on" : "Names: off")
+      .toggleClass("btn-info active", voiceNames).toggleClass("btn-default", !voiceNames);
+    $("#voiceNamesCol").prop("hidden", !namesHere);
+    $("#voiceBtnCol").toggleClass("col-xs-5", namesHere).toggleClass("col-xs-8", !namesHere);
+    var phoneHere = phoneSpeaks();
+    $("#voiceHint").text(!phoneHere
+      ? "Calls the score after every point on the scoreboard's Bluetooth speaker (voice bridge), also for points from a watch or remote. Team names: Configure > Devices > Voice from Phone or Both."
+      : namesHere
+      ? "This phone voice reads the whole call, team names included (Names). Connect the phone to a Bluetooth speaker. iPhone: not on silent."
+      : "Calls the score after every point on this phone: connect it to a Bluetooth speaker. Ryan and Sonia read the score only; for team names pick a \"Phone:\" voice.");
+  }
+  // iPhone: the phone voice (team names) only speaks after a speak() that came straight from a tap; the names
+  // come after a clip (not from the tap) and were dropped silently (2026-11-19). A silent utterance on every
+  // voice / score tap opens it.
+  function unlockTts() {
+    if (!window.speechSynthesis || !phoneSpeaks() || chosenVoice().indexOf("tts:") !== 0) return;
+    try {
+      var u = new SpeechSynthesisUtterance(" ");
+      u.volume = 0;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
   }
   $("#voiceBtn").click(function () {
+    unlockTts();
     voiceOn = !voiceOn;
     try { window.localStorage.setItem("voiceOn", voiceOn ? "1" : "0"); } catch (e) {}
     showVoice();
-    if (voiceOn) speakItems(["voice_on"]); // the first sound must come from a tap (iPhone); it unlocks the player
+    sendVoice(voiceOn ? 1 : 0, "", ""); // the scoreboard's speaker says "voice on" itself
+    if (voiceOn && phoneSpeaks()) { speakItems(["voice_on"]); prefetch(); } // the first sound must come from a tap (iPhone); it unlocks the player
   });
   $("#voiceNamesBtn").click(function () {
     voiceNames = !voiceNames;
+    unlockTts();
     try { window.localStorage.setItem("voiceNames", voiceNames ? "1" : "0"); } catch (e) {}
     showVoice();
   });
-  $("#voiceTestBtn").click(function () { var was = voiceOn; voiceOn = true; speakItems(sampleItems()); voiceOn = was; });
+  $("#voiceTestBtn").click(function () {
+    unlockTts();
+    if (bridgeSpeaks()) socket.emit("voice_test", match_id, host_token);
+    if (phoneSpeaks()) { var was = voiceOn; voiceOn = true; speakItems(sampleItems()); voiceOn = was; }
+  });
+  // the scoreboard's voice settings (on connect and after any phone changes them)
+  // the change-of-ends rule lives on the scoreboard (ends_cfg); the scoring phone may change it
+  var endsRule = -1;
+  function showEnds() {
+    if (endsRule >= 0) $("#endsRule").val(String(endsRule));
+    $("#endsRule").prop("disabled", !host_token || endsRule < 0);
+  }
+  function onEndsCfg(rule) { endsRule = Number(rule); if (window.LedSim) LedSim.setEndsRule(endsRule); showEnds(); }
+  $("#endsRule").change(function () {
+    var r = Number($(this).val());
+    if (!host_token || !(socket && socket.connected)) return;
+    endsRule = r;
+    if (window.LedSim) LedSim.setEndsRule(r);
+    socket.emit("set_ends", match_id, host_token, r);
+  });
+  function showVoiceCfg() {
+    showEnds();
+    var m = voiceCfg ? voiceCfg.mode : "board";
+    $("#voiceMode button").each(function () { $(this).toggleClass("on", $(this).data("mode") === m); });
+    $("#voiceMode button").prop("disabled", !host_token);
+    fillVoices();  // phone voices only while this phone speaks
+    showVoice();  // the Names button depends on where the voice comes from
+    // the voice bridge (classic ESP32 + Bluetooth speaker), heard by the scoreboard over Bluetooth
+    var b = (voiceCfg && voiceCfg.bridge) || null, text = "Press Connect to see the speaker", cls = "";
+    if (b && !b.seen) text = "No voice bridge found (switched off or too far)";
+    else if (b && b.state === 1) { text = "Speaker: " + (b.speaker || "?") + " · connected"; cls = "ok"; }
+    else if (b && b.state === 2) { text = "Pairing a new speaker: put it in pairing mode next to the voice bridge"; cls = "wait"; }
+    else if (b) { text = b.speaker ? "Looking for the speaker " + b.speaker + " (on? in range?)" : "No speaker saved: hold BOOT on the voice bridge for 3 s"; cls = "wait"; }
+    $("#voiceBridge").removeClass("ok wait").addClass(cls).find("span").text(text);
+  }
+  function onVoiceCfg(json) {
+    try { voiceCfg = JSON.parse(json); } catch (e) { return; }
+    voiceOn = !!voiceCfg.on;
+    try { window.localStorage.setItem("voiceOn", voiceOn ? "1" : "0"); } catch (e) {}
+    var want = "clip:" + voiceCfg.voice;
+    fillVoices();  // phone voices only while this phone speaks
+    var mine = String($("#voiceSelect").val() || "");
+    if (mine.indexOf("tts:") !== 0 && $("#voiceSelect option[value='" + want + "']").length && mine !== want) {
+      $("#voiceSelect").val(want);
+      try { window.localStorage.setItem("voiceName_" + voiceLang, want); } catch (e) {}
+    }
+    showVoice();
+    showVoiceCfg();
+    if (voiceOn && phoneSpeaks()) prefetch();
+  }
+  $("#voiceMode button").click(function () {
+    var m = $(this).data("mode");
+    if (voiceCfg) voiceCfg.mode = m;
+    showVoiceCfg();
+    sendVoice(-1, "", m);
+  });
   showVoice();
 
   function nsum(a) { return num((a || [])[0]) + num((a || [])[1]); }
@@ -1781,23 +2070,34 @@ $(document).ready(function () {
     if (/BREAK POINT/.test(s)) return "break_point";
     return "";
   }
+  // where the calls are spoken (setting on the scoreboard, shared by all phones): "board" = the voice bridge's
+  // Bluetooth speaker, "phone" = this phone, "both". Without a scoreboard connection this phone speaks.
+  var voiceCfg = null;
+  function boardLinked() { return !!(voiceCfg && socket != undefined && socket.connected && host_token); }
+  function phoneSpeaks() { return !boardLinked() || voiceCfg.mode !== "board"; }
+  // team names: only with a phone voice, which reads the whole call (recorded clips have no names)
+  function namesActive() { return voiceNames && phoneSpeaks() && chosenVoice().indexOf("tts:") === 0; }
+  function bridgeSpeaks() { return boardLinked() && voiceCfg.mode !== "phone"; }
+  function sendVoice(on, voice, mode) {
+    if (boardLinked()) socket.emit("set_voice", match_id, host_token, on, voice || "", mode || "");
+  }
   function announce(prev, next) {
-    if (!voiceOn || !prev || !next) return;
+    if (!voiceOn || !phoneSpeaks() || !prev || !next) return;
     var prevLog = (prev.log || []).length, nextLog = (next.log || []).length, items = [];
     if (nextLog < prevLog) items.push("correction", ".");
     var won = num(next.winner === undefined ? -1 : next.winner);
     var prevWon = num(prev.winner === undefined ? -1 : prev.winner);
-    if (won !== -1 && prevWon === -1) { speakItems(voiceNames ? ["gsm_for", { name: won }] : ["gsm"]); return; }
+    if (won !== -1 && prevWon === -1) { speakItems(namesActive() ? ["gsm_for", { name: won }] : ["gsm"]); return; }
     var setsBefore = nsum(prev.playerSetsWon), setsAfter = nsum(next.playerSetsWon);
     var cs = next.currentSet, g = (next.games || [])[cs] || [0, 0];
     var gamesBefore = nsum((prev.games || [])[prev.currentSet]), gamesAfter = nsum(g);
     if (nextLog > prevLog && setsAfter > setsBefore) {
       var setWinner = num((next.playerSetsWon || [])[0]) > num((prev.playerSetsWon || [])[0]) ? 0 : 1;
       items.push("game_and_set");
-      if (voiceNames) items.push({ name: setWinner });
+      if (namesActive()) items.push({ name: setWinner });
     } else if (nextLog > prevLog && (gamesAfter > gamesBefore || next.currentSet !== prev.currentSet)) {
       var x = num(g[0]), y = num(g[1]), gn = function (n) { return n === 0 ? "love" : numItem(n); }; // games: 0 is "love" / "nol"
-      if (voiceNames) {
+      if (namesActive()) {
         var pg = (prev.games || [])[prev.currentSet] || [0, 0], gwin = num(g[0]) > num(pg[0]) ? 0 : 1;
         items.push("game", { name: gwin }, ".");
         if (x === y) items.push(gn(x), "all");
@@ -1828,6 +2128,7 @@ $(document).ready(function () {
     return true;
   }
   $("#p1scoresBtn").click(function () {
+    unlockTts();
     if (remindServer()) return;
     backup();
     playerScores(0);
@@ -1838,6 +2139,7 @@ $(document).ready(function () {
   });
 
   $("#p2scoresBtn").click(function () {
+    unlockTts();
     if (remindServer()) return;
     backup();
     playerScores(1);
@@ -1880,7 +2182,7 @@ $(document).ready(function () {
       $(this).find("[data-d='-1']").prop("disabled", v <= lo);
       $(this).find("[data-d='1']").prop("disabled", v >= hi);
     });
-    $("#adminPanel .cfgPick").each(function () {
+    $("#adminPanel .cfgPick[data-for]").each(function () {
       var v = String($("#" + $(this).data("for")).val());
       $(this).find("button").each(function () {
         var on = String($(this).data("v")) === v;
@@ -1893,7 +2195,7 @@ $(document).ready(function () {
     syncCfg();
   }
   $("#adminPanel").on("click", ".cfgSeg[data-for] button", function () { setCfg($(this).parent().data("for"), $(this).data("v")); });
-  $("#adminPanel").on("click", ".cfgPick button", function () { setCfg($(this).parent().data("for"), $(this).data("v")); });
+  $("#adminPanel").on("click", ".cfgPick[data-for] button", function () { setCfg($(this).parent().data("for"), $(this).data("v")); });
   $("#adminPanel").on("click", ".cfgStep button", function () {
     var box = $(this).parent(), id = box.data("for");
     var v = Math.min(num(box.data("max")), Math.max(num(box.data("min")), num($("#" + id).val()) + num($(this).data("d"))));
@@ -2369,6 +2671,12 @@ $(document).ready(function () {
   /* methods for websockets */
 
   $("#host").click(function () {
+    // one connection per page: a second one (Connect pressed again, or the automatic connect) made this
+    // phone a second scorer on the board, and its echoes cut the voice calls short (2026-11-19)
+    if (socket != undefined) {
+      if (socket._check) socket._check();
+      return;
+    }
     console.log(`initializing socket connection`);
     socket = io.connect();
     console.log(`socket connected`);
@@ -2385,7 +2693,32 @@ $(document).ready(function () {
       console.log(`host added`);
     });
 
+    // one scoring phone (the board decides): this one watches while another phone scores
+    function watchOnly(text) {
+      watching = true;
+      $(".host_only").hide();
+      setBrightnessEnabled(false);
+      $("#ws_status").text(text).append("<br>").append(
+        $("<button type='button' class='btn btn-default btn-sm' style='margin-top:6px'>").text("Take over scoring").click(function () {
+          if (!window.confirm("Score on this phone? The other phone stops scoring and only watches.")) return;
+          socket.emit("addhost", match_id || null, host_token || null, true);
+        }));
+    }
+    socket.on("host_busy", function () { watchOnly("Another phone is scoring this match. This phone is watching."); });
+    socket.on("scoring_taken", function () { watchOnly("Another phone took over the scoring. This phone is watching."); });
+    socket.on("server_updates_config", function (config) {
+      if (!watching) return;
+      try { matchConfig = JSON.parse(config); } catch (e) { return; }
+      drawConfig();
+    });
+    socket.on("server_updates_state", function (state) {
+      if (!watching) return;
+      try { matchState = JSON.parse(state); } catch (e) { return; }
+      drawScores();
+    });
+
     socket.on("disconnect", function () {
+      setTimeout(showVoice, 0); // no scoreboard: this phone speaks again (Names button back)
       $("#ws_status").text("Connection lost, reconnecting...");
       setBrightnessEnabled(false);
     });
@@ -2411,14 +2744,33 @@ $(document).ready(function () {
       try { showRemotes(JSON.parse(list)); } catch (e) {}
     });
 
+    // software update status (versions, saved internet Wi-Fi, check / install progress)
+    socket.on("voice_cfg", onVoiceCfg);
+    socket.on("ends_cfg", onEndsCfg);
+    socket.on("ota_status", function (json) {
+      try { showOta(JSON.parse(json)); } catch (e) {}
+    });
+
+    // power estimate + battery counter (every 5 s, host phones only)
+    socket.on("power", function (json) {
+      try { showPowerInfo(JSON.parse(json)); } catch (e) {}
+    });
+    socket.on("power_cal_failed", function () {
+      alert("Calibration not possible: the picture is too dark or the value is wrong. Turn the brightness up (Day), wait for the score to show, then try again.");
+    });
+
     // the scoreboard changed the match (wrist remote, undo, another phone): show it here too
     socket.on("remote_state", function (state) {
-      var before = matchState;
+      var before = matchState, next;
       try {
-        matchState = JSON.parse(state);
+        next = JSON.parse(state);
       } catch (e) {
         return;
       }
+      // the very match this phone already shows (e.g. echoed to a second connection of this same phone):
+      // nothing to call - a repeat cut off the call running now ("Game, <names>" lost, 2026-11-19)
+      if (before && num(next.rev) === num(before.rev) && (next.log || []).length === (before.log || []).length) return;
+      matchState = next;
       announce(before, matchState); // points from a wrist remote and undos are called too
       backupApp();
       drawScores();
@@ -2427,6 +2779,7 @@ $(document).ready(function () {
     });
 
     socket.on("basic_info", function (id, token, boardConfig, boardState) {
+      if (watching) { watching = false; $(".host_only").show(); } // scoring here (again)
       match_id = num(id);
       host_token = token;
       window.localStorage.setItem("hostRoom", match_id);
@@ -2437,10 +2790,12 @@ $(document).ready(function () {
         .append("<br><small>To watch on another phone: join Wi-Fi TennisScore, open </small>")
         .append($("<small>").text(link));
 
-      // the scoreboard may hold a newer match (scored with a remote while this phone was away): keep it
+      // the scoreboard is the main copy (user, 2026-11-18): whatever it holds wins over this phone's saved
+      // match (it starts a fresh match at power-on; Undo brings the one before back). Only a scoreboard
+      // without any match gets this phone's match.
       var board = null;
       try { board = boardState ? JSON.parse(boardState) : null; } catch (e) { board = null; }
-      if (board && num(board.rev) > num(matchState.rev)) {
+      if (board && board.rev !== undefined) {
         matchState = board;
         try { if (boardConfig) matchConfig = JSON.parse(boardConfig); } catch (e) {}
         backupApp();
@@ -2536,6 +2891,110 @@ $(document).ready(function () {
     });
   }
 
+  /* Software update: the scoreboard downloads the newest GitHub release itself over a saved internet
+     Wi-Fi (phone hotspot or home Wi-Fi); this phone only saves the Wi-Fi and presses the buttons */
+  var ota = {};
+  var otaAuto = true;
+  try { otaAuto = window.localStorage.getItem("otaAuto") !== "0"; } catch (e) {}
+  function showOtaAuto() { $("#otaAuto").toggleClass("on", otaAuto).attr("aria-checked", otaAuto ? "true" : "false"); }
+  showOtaAuto();
+  function showOta(s) {
+    ota = s || {};
+    var busy = !!ota.busy, can = !!host_token;
+    $("#otaVersion").text(ota.fw ? ota.fw + (ota.web && ota.web !== ota.fw ? " · web " + ota.web : "") : "–");
+    if (ota.ssid && !$("#otaSsid").is(":focus")) $("#otaSsid").val(ota.ssid);
+    $("#otaPass").attr("placeholder", ota.hasPass ? "Saved (type to change)" : "Wi-Fi password");
+    $("#otaSsid, #otaPass, #otaAuto").prop("disabled", !can || busy);
+    $("#otaCheckBtn").prop("disabled", !can || busy)
+      .text(busy && !ota.scanning ? (ota.state === "installing" ? "Installing…" : "Checking…") : "Check for update");
+    $("#otaBar").prop("hidden", ota.state !== "installing" && ota.state !== "done");
+    $("#otaBarFill").css("width", Math.max(0, Math.min(100, num(ota.pct))) + "%");
+    var msg = ota.msg || "";
+    try { // after the restart: tell that the new version runs
+      var prev = window.localStorage.getItem("otaFw");
+      if (ota.fw && prev && prev !== ota.fw && !msg) msg = "Updated: version " + ota.fw + " is running.";
+      if (ota.fw) window.localStorage.setItem("otaFw", ota.fw);
+    } catch (e) {}
+    $("#otaMsg").text(msg).toggleClass("bad", ota.state === "failed");
+    var avail = ota.state === "available";
+    $("#otaNotes").prop("hidden", !(avail && ota.notes)).text(ota.notes || "");
+    $("#otaInstallBtn").prop("hidden", !avail).prop("disabled", !can || busy).text("Install version " + (ota.latest || ""));
+    $("#otaScanBtn").prop("disabled", !can || busy).text(ota.scanning ? "Searching…" : "Search");
+    $("#otaStay").toggleClass("on", !!ota.stay).attr("aria-checked", ota.stay ? "true" : "false").prop("disabled", !can || busy);
+    var lan = ota.lanIp ? "http://" + ota.lanIp + "/" : "";
+    $("#otaLanRow").prop("hidden", !(ota.stay && ota.lanIp));
+    $("#otaLan").text(lan.replace(/\/$/, "")).attr("href", lan || "#");
+    if (otaScanAsked && !ota.scanning && !busy) showOtaNets(ota.nets || []);
+  }
+  // Wi-Fi search: the scoreboard lists the networks it can hear; tap one to take its name
+  var otaScanAsked = false;
+  function showOtaNets(nets) {
+    otaScanAsked = false;
+    var box = $("#otaNets").empty().prop("hidden", false);
+    if (!nets.length) { box.append($("<div class='none'>").text("No Wi-Fi found. Switch the hotspot on and search again.")); return; }
+    var cur = $.trim($("#otaSsid").val());
+    nets.forEach(function (n) {
+      var bars = n.r >= -55 ? 4 : n.r >= -65 ? 3 : n.r >= -75 ? 2 : 1, sig = $("<span class='sig'>");
+      for (var i = 1; i <= 4; i++) sig.append($("<i>").css("height", (i * 3 + 2) + "px").toggleClass("f", i <= bars));
+      var b = $("<button type='button'>").toggleClass("on", n.s === cur).attr("title", n.r + " dBm")
+        .append($("<span class='n'>").text(n.s), n.l ? $("<span class='lock'>").text("🔒") : null, sig);
+      b.click(function () {
+        $("#otaSsid").val(n.s);
+        $("#otaPass").val("");
+        $("#otaNets").prop("hidden", true);
+        if (n.l && !(n.s === ota.ssid && ota.hasPass)) $("#otaPass").focus();
+      });
+      box.append(b);
+    });
+  }
+  $("#otaScanBtn").click(function () {
+    if (socket == undefined || !host_token) return;
+    otaScanAsked = true;
+    socket.emit("ota_scan", match_id, host_token);
+    $("#otaScanBtn").prop("disabled", true).text("Searching…");
+    $("#otaNets").empty().prop("hidden", false).append($("<div class='none'>").text("Searching… phones may drop off the scoreboard's Wi-Fi for a moment."));
+  });
+  $("#otaAuto").click(function () {
+    otaAuto = !otaAuto;
+    try { window.localStorage.setItem("otaAuto", otaAuto ? "1" : "0"); } catch (e) {}
+    showOtaAuto();
+  });
+  function otaSaveWifi() {
+    var ssid = $.trim($("#otaSsid").val()), pass = $("#otaPass").val();
+    if (!ssid) return false;
+    if (ssid !== (ota.ssid || "") || pass) socket.emit("ota_wifi", match_id, host_token, ssid, pass ? pass : null);
+    $("#otaPass").val("");
+    return true;
+  }
+  $("#otaCheckBtn").click(function () {
+    if (socket == undefined || !host_token) return;
+    if (!otaSaveWifi()) {
+      $("#otaMsg").text("Type the name of a Wi-Fi with internet first.").addClass("bad");
+      $("#otaSsid").focus();
+      return;
+    }
+    socket.emit("ota_check", match_id, host_token, otaAuto);
+    $("#otaMsg").text("Asking the scoreboard…").removeClass("bad");
+    $("#otaCheckBtn").prop("disabled", true).text("Checking…");
+  });
+  // Stay on this Wi-Fi: the scoreboard keeps the club / home Wi-Fi next to its own one
+  $("#otaStay").click(function () {
+    if (socket == undefined || !host_token) return;
+    var on = !ota.stay;
+    if (on && !otaSaveWifi()) {
+      $("#otaMsg").text("Type the name of the Wi-Fi first (or press Search).").addClass("bad");
+      $("#otaSsid").focus();
+      return;
+    }
+    socket.emit("ota_stay", match_id, host_token, on);
+    $("#otaStay").toggleClass("on", on);
+  });
+  $("#otaInstallBtn").click(function () {
+    if (socket == undefined || !host_token) return;
+    if (!window.confirm("Install version " + ota.latest + " now? The scoreboard restarts afterwards (1 to 2 minutes).")) return;
+    socket.emit("ota_install", match_id, host_token);
+  });
+
   // prayer-times city (same list as the firmware, from led-sim.js)
   if (window.LedSim) LedSim.cities.forEach(function (name, i) { $("#prayerCity").append($("<option>").val(i).text(name)); });
   function showCity(i) {
@@ -2562,6 +3021,64 @@ $(document).ready(function () {
   $("#ledPowerBtn").click(function () {
     if (socket == undefined || !host_token) return;
     socket.emit("set_power", match_id, host_token, !ledOn);
+  });
+
+  /* Power estimate + battery level (computed on the scoreboard, see src/power.cpp) */
+  function hm(hours) {
+    var m = Math.round(hours * 60);
+    if (m < 60) return m + " min";
+    return Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+  }
+  function showPowerInfo(p) {
+    var w = Number(p.w) || 0, avg = Number(p.avg) || 0;
+    $("#pwrNow").text(w.toFixed(1) + " W · avg " + avg.toFixed(1) + " W" + (p.cal ? "" : " (est.)"));
+    // box temperature from the DS3231 clock module (only when it is fitted)
+    var hasTemp = typeof p.tempC === "number";
+    $("#tempRow").prop("hidden", false).toggle(hasTemp);
+    if (hasTemp) {
+      var t = p.tempC, tmax = typeof p.tempMax === "number" ? p.tempMax : t;
+      $("#tempNow").text(t.toFixed(1) + " °C · max " + tmax.toFixed(1) + " °C")
+        .toggleClass("tempHotVal", t >= 45);
+      var warn = t >= 55 ? "Too hot: power banks and LEDs suffer above 55 °C. Open the box or put it in the shade."
+        : t >= 45 ? "Getting warm: keep the box out of direct sun if you can." : "";
+      $("#tempWarn").text(warn).prop("hidden", false).toggle(!!warn);
+    }
+    var mah = num(p.mah);
+    if (!$("#pwrMah").is(":focus")) {
+      if (!$("#pwrMah option[value='" + mah + "']").length)
+        $("#pwrMah").append($("<option>").val(mah).text("Power bank " + mah + " mAh"));
+      $("#pwrMah").val(String(mah));
+    }
+    var onBattery = mah > 0 && num(p.pct) >= 0;
+    $("#pwrBatt").prop("hidden", !onBattery);
+    $("#pwrFull").prop("hidden", !onBattery);
+    var used = (Number(p.wh) || 0).toFixed(1) + " Wh used";
+    if (onBattery) {
+      var pct = num(p.pct);
+      $("#pwrBarFill").css("width", pct + "%").toggleClass("low", pct <= 15).toggleClass("mid", pct > 15 && pct <= 35);
+      $("#pwrPct").text("about " + pct + " %");
+      $("#pwrLeft").text(Number(p.hours) >= 0 ? "~" + hm(Number(p.hours)) + " left" : "");
+      $("#pwrUsed").text(used + " in " + hm(num(p.since) / 3600) + " since the last full charge.");
+    } else {
+      $("#pwrUsed").text(used + " since the counter was reset. Choose your power bank to see the battery level.");
+    }
+  }
+  $("#pwrMah").change(function () {
+    if (socket == undefined || !host_token) return;
+    socket.emit("set_battery", match_id, host_token, num(this.value));
+  });
+  $("#pwrFull").click(function () {
+    if (socket == undefined || !host_token) return;
+    if (!confirm("Power bank fully charged? The battery counter starts again at 100 %.")) return;
+    socket.emit("battery_full", match_id, host_token);
+  });
+  $("#pwrCal").click(function () {
+    if (socket == undefined || !host_token) return;
+    var v = prompt("USB power meter reading right now, in watts (W).\nTip: Day mode, score on the panel.\n0 = back to the built-in estimate.");
+    if (v === null) return;
+    var w = parseFloat(String(v).replace(",", "."));
+    if (isNaN(w) || w < 0 || w > 60) return alert("Please enter watts, for example 6.5");
+    socket.emit("power_cal", match_id, host_token, w);
   });
 
   /* LED panel layout: 2 panels 64x64 (default) or 1 panel 64x32 (host only) */
@@ -2736,7 +3253,7 @@ $(document).ready(function () {
   });
 
   function setBrightnessEnabled(on) {
-    $("#ledBrightness, #ledBrightnessDefault, #ledPowerBtn, #startScreen, #ledLayout, #modeDay, #modeNight, .ledShow, #prayerCity, .logoRemove").prop("disabled", !on);
+    $("#ledBrightness, #ledBrightnessDefault, #ledPowerBtn, #startScreen, #ledLayout, #modeDay, #modeNight, .ledShow, #prayerCity, .logoRemove, #pwrMah, #pwrFull, #pwrCal").prop("disabled", !on);
     logoHint();
     $("#ledBrightnessHint").text(
       on
@@ -2907,13 +3424,13 @@ $(document).ready(function () {
 			</div>
 		</div>
 		<div class="row host_only mb-2" id="voiceRow" style="margin-top:14px">
-			<div class="col-xs-5">
+			<div class="col-xs-5" id="voiceBtnCol">
 				<button type="button" class="btn btn-default btn-block" id="voiceBtn">Voice: off</button>
 			</div>
-			<div class="col-xs-4">
+			<div class="col-xs-4" id="voiceNamesCol">
 				<button type="button" class="btn btn-default btn-block" id="voiceNamesBtn">Names: off</button>
 			</div>
-			<div class="col-xs-3">
+			<div class="col-xs-3" id="voiceTestCol">
 				<button type="button" class="btn btn-default btn-block" id="voiceTestBtn">Test</button>
 			</div>
 			<div class="col-xs-12" style="margin-top:6px"><select id="voiceSelect" class="form-control" aria-label="Voice"></select></div>
@@ -3024,10 +3541,7 @@ $(document).ready(function () {
 						<td id="admin_p1points">
 							<select id="admin_p1pointsInput" class="form-control">
 								<option value="0">0</option>
-								<option value="1">15</option>
-								<option value="2">30</option>
-								<option value="3">40</option>
-								<option value="4">AD</option> 
+								<option value="1">15</option> 
 							</select>
 						</td>
 						<td id="admin_p1set1">
@@ -3092,9 +3606,6 @@ $(document).ready(function () {
 							<select id="admin_p2pointsInput" class="form-control">
 								<option value="0">0</option>
 								<option value="1">15</option>
-								<option value="2">30</option>
-								<option value="3">40</option>
-								<option value="4">AD</option>
 							</select>
 						</td>
 						<td id="admin_p2set1">
@@ -3219,6 +3730,49 @@ $(document).ready(function () {
 				<p class="cfgNote" id="ledLayoutHint">Changing the panels restarts the scoreboard (about 5 s).</p>
 				<button type="button" class="cfgDanger" id="ledPowerBtn" disabled>Turn LED panel off</button>
 				<p class="cfgNote">Saves power bank battery. The score keeps counting while the panel is off. LED settings apply at once.</p>
+
+				<h2 class="cfgLabel">Power &amp; battery</h2>
+				<div class="cfgCard">
+					<div class="cfgPad" id="pwrBox">
+						<div class="cfgRowTight">
+							<span>Using now</span>
+							<span class="cfgVal" id="pwrNow">–</span>
+						</div>
+						<div class="cfgRowTight" id="tempRow" style="display:none">
+							<span>Box temperature</span>
+							<span class="cfgVal" id="tempNow">–</span>
+						</div>
+						<small class="cfgHint tempHot" id="tempWarn" style="display:none"></small>
+						<div id="pwrBatt" hidden>
+							<div class="pwrBar"><span id="pwrBarFill"></span></div>
+							<div class="cfgRowTight">
+								<strong id="pwrPct">–</strong>
+								<span class="cfgVal" id="pwrLeft"></span>
+							</div>
+						</div>
+						<small class="cfgHint" id="pwrUsed">Press Connect to see the power use.</small>
+					</div>
+					<div class="cfgRow">
+						<label for="pwrMah">Battery</label>
+						<select id="pwrMah" class="cfgSelect" disabled>
+							<option value="0">Mains adapter</option>
+							<option value="10000">Power bank 10 000 mAh</option>
+							<option value="20000">Power bank 20 000 mAh</option>
+							<option value="25000">Power bank 25 000 mAh</option>
+							<option value="26800">Power bank 26 800 mAh</option>
+							<option value="30000">Power bank 30 000 mAh</option>
+							<option value="40000">Power bank 40 000 mAh</option>
+							<option value="50000">Power bank 50 000 mAh</option>
+						</select>
+					</div>
+					<div class="cfgPad">
+						<div class="cfgRowTight">
+							<button type="button" class="cfgLink" id="pwrFull" disabled>Battery just charged</button>
+							<button type="button" class="cfgLink" id="pwrCal" disabled>Calibrate…</button>
+						</div>
+					</div>
+				</div>
+				<p class="cfgNote" id="pwrNote">An estimate from the lit LEDs and the brightness, no extra hardware. Tap “Battery just charged” after every full charge. For exact numbers: put a USB power meter between power bank and scoreboard, turn brightness up, then Calibrate.</p>
 			</div>
 
 			<!-- DEVICES: watches and wrist remotes -->
@@ -3226,6 +3780,68 @@ $(document).ready(function () {
 				<h2 class="cfgLabel">Watches &amp; wrist remotes</h2>
 				<div id="remoteList" class="list-group cfgList"></div>
 				<p class="cfgNote" id="remoteHint">Press Connect to see the wrist remotes. A remote finds the scoreboard by itself when it is switched on nearby.</p>
+
+				<h2 class="cfgLabel">Change of ends</h2>
+				<div class="cfgCard cfgPad">
+					<select id="endsRule" class="form-control" aria-label="Change of ends" disabled>
+						<option value="0">After games 1, 3, 5 ... (ITF)</option>
+						<option value="1">After games 3, 5, 7 ...</option>
+						<option value="5">Off (no change of ends)</option>
+					</select>
+					<p class="cfgNote">Counted in each set. The scoreboard's changeover timers and the wrist remotes (Orbit) follow it.</p>
+				</div>
+
+				<h2 class="cfgLabel">Voice from</h2>
+				<div class="cfgCard cfgPad">
+					<div class="cfgSeg" id="voiceMode">
+						<button type="button" data-mode="board" class="on" disabled>Scoreboard</button>
+						<button type="button" data-mode="phone" disabled>Phone</button>
+						<button type="button" data-mode="both" disabled>Both</button>
+					</div>
+					<p class="voiceBridge" id="voiceBridge"><i></i><span>Press Connect to see the speaker</span></p>
+				</div>
+				<p class="cfgNote">Scoreboard: the score is called on the Bluetooth speaker of the voice bridge (also when points come from a watch or remote). Phone: this phone calls it (connect a Bluetooth speaker to the phone). Both: speakers far apart, they are not in step. Voice on/off and the voice itself are on the score screen. Team names (Names button) are read only by the phone voice.</p>
+
+				<h2 class="cfgLabel">Wi-Fi with internet</h2>
+				<div class="cfgCard">
+					<div class="cfgRow">
+						<label for="otaSsid">Wi-Fi name</label>
+						<input id="otaSsid" class="cfgInput" placeholder="Club, home or hotspot" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" disabled>
+						<button type="button" class="otaScanBtn" id="otaScanBtn" disabled>Search</button>
+					</div>
+					<div class="otaNets" id="otaNets" hidden></div>
+					<div class="cfgRow">
+						<label for="otaPass">Password</label>
+						<input id="otaPass" class="cfgInput" type="password" placeholder="Wi-Fi password" autocomplete="off" maxlength="64" disabled>
+					</div>
+					<div class="cfgPick">
+						<button type="button" id="otaStay" disabled>Stay on this Wi-Fi</button>
+					</div>
+					<div class="cfgRow" id="otaLanRow" hidden>
+						<span>Open the app on this Wi-Fi</span>
+						<a class="cfgVal" id="otaLan" href="#"></a>
+					</div>
+				</div>
+				<p class="cfgNote" id="otaStayHint">Stay on this Wi-Fi: phones on the club or home Wi-Fi open the app at the address shown here and on the LED panel, and keep their internet. The scoreboard's own Wi-Fi TennisScore stays on as well (for courts without Wi-Fi). Off: the scoreboard joins this Wi-Fi only to look for updates.</p>
+
+				<h2 class="cfgLabel">Software update</h2>
+				<div class="cfgCard">
+					<div class="cfgRow">
+						<span>Version on the scoreboard</span>
+						<span class="cfgVal" id="otaVersion">–</span>
+					</div>
+					<div class="cfgPick">
+						<button type="button" id="otaAuto" class="on" disabled>Install at once when newer</button>
+					</div>
+					<div class="cfgPad">
+						<button type="button" class="cfgApply cfgWide" id="otaCheckBtn" disabled>Check for update</button>
+						<div class="otaBar" id="otaBar" hidden><div id="otaBarFill"></div></div>
+						<p class="otaMsg" id="otaMsg"></p>
+						<p class="otaNotes" id="otaNotes" hidden></p>
+						<button type="button" class="cfgApply cfgWide" id="otaInstallBtn" hidden>Install</button>
+					</div>
+				</div>
+				<p class="cfgNote" id="otaHint">The scoreboard downloads updates from the internet by itself over the Wi-Fi above. A phone hotspot works; switch it on before you press Check. Phones drop off the scoreboard's Wi-Fi for a moment and join again. While installing, the scoreboard's own Wi-Fi is off and the LED panel shows the progress. Update between matches: the scoreboard restarts after installing (about 1 to 2 minutes).</p>
 			</div>
 		</form>
 		<div class="cfgFoot">
